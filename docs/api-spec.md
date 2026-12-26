@@ -26,7 +26,7 @@ Charset:                 UTF-8
 Authorization: Bearer <accessToken>
 ```
 
-アクセストークンの有効期限: **15分**
+アクセストークンの有効期限: **24時間**（`JWT_EXPIRES_IN` 環境変数で設定可能）
 リフレッシュトークンの有効期限: **30日**
 
 ---
@@ -83,12 +83,12 @@ Authorization: Bearer <accessToken>
 ## レート制限 / Rate Limiting
 
 ```
-一般エンドポイント: 100 リクエスト / 15分 / IP
-認証エンドポイント: 10 リクエスト / 15分 / IP
+一般エンドポイント: 1000 リクエスト / 15分 / IP
+認証エンドポイント: 100 リクエスト / 15分 / IP
 
 レスポンスヘッダー:
-  X-RateLimit-Limit: 100
-  X-RateLimit-Remaining: 95
+  X-RateLimit-Limit: 1000
+  X-RateLimit-Remaining: 995
   X-RateLimit-Reset: 1705300000
 ```
 
@@ -952,7 +952,19 @@ AIタスク提案。
 
 SNS 投稿一覧。
 
-**クエリパラメータ:** `type` (general/advice/knowledge/event/case_study/official/tax_advice/vendor_info/announcement), `tags`, `page`, `limit`
+**認証:** 必須
+
+**クエリパラメータ:**
+
+| パラメータ | 型 | 説明 |
+|-----------|---|------|
+| type | string | `general` / `advice` / `knowledge` / `event` / `case_study` / `official` / `tax_advice` / `vendor_info` / `announcement` |
+| tag | string | タグで絞り込み |
+| authorId | string | 投稿者IDで絞り込み |
+| sortBy | string | ソートフィールド（デフォルト: `createdAt`） |
+| sortOrder | string | `asc` / `desc`（デフォルト: `desc`） |
+| page | number | ページ番号 |
+| limit | number | 件数 |
 
 **レスポンス例 (1件):**
 ```json
@@ -971,11 +983,144 @@ SNS 投稿一覧。
   "tags": ["空室対策", "リノベーション", "大阪"],
   "imageUrls": ["/uploads/renovation-before.jpg", "/uploads/renovation-after.jpg"],
   "viewCount": 234,
-  "likesCount": 18,
-  "commentsCount": 5,
+  "likeCount": 18,
+  "commentCount": 5,
   "isLiked": false,
   "createdAt": "2024-02-15T10:00:00.000Z",
   "updatedAt": "2024-02-15T10:00:00.000Z"
+}
+```
+
+---
+
+### GET /sns/posts/:id
+
+SNS 投稿詳細取得（閲覧数を1増加）。
+
+**認証:** 必須
+
+**レスポンス (200):** SnsPost オブジェクト（`event` フィールドを含む）
+
+---
+
+### POST /sns/posts
+
+SNS 投稿作成。
+
+**認証:** 必須
+
+**リクエスト:**
+```json
+{
+  "type": "advice",
+  "title": "空室対策事例",
+  "content": "3年間空室だった2LDKを...",
+  "tags": ["空室対策", "リノベーション"],
+  "imageUrls": [],
+  "event": {
+    "eventDate": "2024-09-15T14:00:00.000Z",
+    "location": "東京都渋谷区",
+    "maxParticipants": 30
+  }
+}
+```
+
+`event` フィールドは `type: "event"` の場合のみ有効。
+
+**レスポンス (201):** 作成された SnsPost オブジェクト
+
+---
+
+### PUT /sns/posts/:id
+
+SNS 投稿更新（投稿者本人のみ）。
+
+**認証:** 必須
+
+---
+
+### DELETE /sns/posts/:id
+
+SNS 投稿削除（投稿者本人のみ）。
+
+**認証:** 必須
+
+---
+
+### POST /sns/posts/:id/like
+
+いいねトグル（いいね済みなら解除、未いいねなら追加）。
+
+**認証:** 必須
+
+**レスポンス (200):**
+```json
+{ "success": true, "data": { "liked": true } }
+```
+
+---
+
+### GET /sns/posts/:id/comments
+
+コメント一覧（昇順）。
+
+**認証:** 必須
+
+**クエリパラメータ:** `page`, `limit`
+
+**レスポンス例 (1件):**
+```json
+{
+  "id": "comment-uuid",
+  "postId": "post-uuid",
+  "authorId": "user-uuid",
+  "content": "とても参考になりました！",
+  "author": {
+    "id": "user-uuid",
+    "name": "山田 花子",
+    "profileImageUrl": null
+  },
+  "createdAt": "2024-02-16T10:00:00.000Z",
+  "updatedAt": "2024-02-16T10:00:00.000Z"
+}
+```
+
+---
+
+### POST /sns/posts/:id/comments
+
+コメント投稿。
+
+**認証:** 必須
+
+**リクエスト:**
+```json
+{ "content": "とても参考になりました！" }
+```
+
+**レスポンス (201):** 作成された SnsComment オブジェクト
+
+---
+
+### GET /sns/users/:userId
+
+ユーザーの公開プロフィール取得。
+
+**認証:** 必須
+
+**レスポンス (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "user-uuid",
+    "name": "田中 太郎",
+    "role": "landlord",
+    "profileImageUrl": "/uploads/profile.jpg",
+    "bio": "大阪北部エリアを中心に管理しています。",
+    "postCount": 12,
+    "totalLikes": 48
+  }
 }
 ```
 
@@ -1093,6 +1238,92 @@ SNS 投稿一覧。
 ```
 
 **レスポンス (200):** `{ "success": true, "approvedCount": 3 }`
+
+---
+
+### GET /admin/chats
+
+全チャットルーム一覧（管理者監視用）。
+
+**認証:** 必須
+**ロール:** admin, super_admin
+
+**クエリパラメータ:** `page`, `limit`
+
+**レスポンス例 (1件):**
+```json
+{
+  "id": "chatroom-uuid",
+  "type": "property",
+  "name": "グリーンハイツ豊中 - 管理",
+  "description": null,
+  "topic": null,
+  "propertyId": "property-uuid",
+  "landId": null,
+  "property": { "id": "property-uuid", "name": "グリーンハイツ豊中" },
+  "land": null,
+  "createdBy": "user-uuid",
+  "createdAt": "2024-01-20T10:00:00.000Z",
+  "updatedAt": "2024-08-20T14:30:00.000Z",
+  "participants": [
+    {
+      "id": "participant-uuid",
+      "chatRoomId": "chatroom-uuid",
+      "userId": "user-uuid",
+      "role": "owner",
+      "joinedAt": "2024-01-20T10:00:00.000Z",
+      "user": {
+        "id": "user-uuid",
+        "name": "田中 太郎",
+        "email": "tanaka@example.com",
+        "role": "landlord",
+        "profileImageUrl": null
+      }
+    }
+  ],
+  "_count": { "messages": 24 }
+}
+```
+
+---
+
+### GET /admin/chats/:id
+
+チャットルーム詳細（管理者監視用）。
+
+**認証:** 必須
+**ロール:** admin, super_admin
+
+**レスポンス (200):** 上記 `AdminChatRoomDetail` オブジェクト（`participants`, `property`/`land`, `_count.messages` を含む）
+
+---
+
+### GET /admin/chats/:id/messages
+
+チャットメッセージ一覧（管理者監視用 — 参加チェックなし）。
+
+**認証:** 必須
+**ロール:** admin, super_admin
+
+**クエリパラメータ:** `page`（デフォルト: 1）, `limit`（デフォルト: 50）
+
+**レスポンス例 (1件):**
+```json
+{
+  "id": "msg-uuid",
+  "chatRoomId": "chatroom-uuid",
+  "senderId": "user-uuid",
+  "content": "業者の見積もりが届きました",
+  "messageType": "text",
+  "fileUrl": null,
+  "createdAt": "2024-08-20T14:30:00.000Z",
+  "sender": {
+    "id": "user-uuid",
+    "name": "田中 太郎",
+    "profileImageUrl": null
+  }
+}
+```
 
 ---
 

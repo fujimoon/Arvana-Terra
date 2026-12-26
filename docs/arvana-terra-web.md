@@ -49,7 +49,8 @@ arvana-terra-web/
 │   │   ├── tasks.ts           # タスク API
 │   │   ├── employees.ts       # 従業員 API
 │   │   ├── notifications.ts   # 通知 API
-│   │   └── chats.ts           # チャット API
+│   │   ├── chats.ts           # チャット API
+│   │   └── sns.ts             # SNS（ネットワーク）API
 │   ├── components/
 │   │   ├── ui/                # 汎用UIコンポーネント
 │   │   ├── layout/            # レイアウトコンポーネント
@@ -77,6 +78,10 @@ arvana-terra-web/
 │   │   ├── chat/              # チャットページ
 │   │   │   ├── ChatListPage.tsx   # チャットルーム一覧（トピック一覧）
 │   │   │   └── ChatRoomPage.tsx   # チャットルーム（リアルタイムメッセージ画面）
+│   │   ├── sns/               # ネットワーク（SNS）ページ
+│   │   │   ├── SnsPage.tsx              # タイムライン（カテゴリタブ・投稿カード・いいね・投稿作成）
+│   │   │   ├── SnsPostDetailPage.tsx    # 投稿詳細・コメント
+│   │   │   └── SnsUserProfilePage.tsx   # 投稿者プロフィール・投稿一覧
 │   │   ├── schedule/          # スケジュール管理ページ
 │   │   ├── settings/          # 設定ページ
 │   │   └── public/            # 公開ページ（認証不要）
@@ -119,7 +124,7 @@ arvana-terra-web/
 
 | URL | ページ名 | 説明 |
 |-----|---------|------|
-| `/dashboard` | ダッシュボード | 所有資産サマリー・最新通知・タスク概要 |
+| `/my/dashboard` | ダッシュボード | 所有資産サマリー・最新通知・タスク概要 |
 
 #### 土地管理 / Land Management (landlord のみ)
 
@@ -169,45 +174,40 @@ arvana-terra-web/
 
 | URL | ページ名 | 説明 |
 |-----|---------|------|
-| `/tasks` | タスク一覧（全体） | 全資産のタスク一覧・カンバン表示 |
+| `/my/tasks` | タスク一覧 | 全資産のタスク一覧・カンバン表示 |
 
 #### 分析・可視化 / Analytics & Visualization
 
 | URL | ページ名 | 説明 |
 |-----|---------|------|
-| `/visualization` | 資産分析 | 月次収入・支出グラフ・入居率推移 |
-| `/valuation` | 資産価値評価 | AI による資産価値・将来予測 |
+| `/my/visualization` | 資産可視化 | 月次収入・支出グラフ・入居率推移 |
+| `/my/valuation` | 資産評価 | AI による資産価値・将来予測 |
 
 #### コミュニティ / Community
 
 | URL | ページ名 | 説明 |
 |-----|---------|------|
-| `/sns` | SNS フィード | 地主・家主コミュニティの投稿フィード |
-| `/sns/new` | 投稿作成 | 新規SNS投稿 |
-| `/sns/:id` | 投稿詳細 | 投稿詳細・コメント |
+| `/my/sns` | SNS タイムライン | 地主・家主コミュニティの投稿フィード（カテゴリタブ・いいね・投稿作成モーダル） |
+| `/my/sns/:id` | 投稿詳細 | 投稿詳細・コメント一覧・コメント投稿 |
+| `/my/sns/users/:userId` | 投稿者プロフィール | ユーザーの公開プロフィール・投稿一覧 |
 
 #### ビジネスチャンス / Business Opportunities
 
 | URL | ページ名 | 説明 |
 |-----|---------|------|
-| `/opportunities` | ビジネスチャンス | 土地購入・売却・開発機会一覧 |
-| `/opportunities/:id` | チャンス詳細 | 詳細・AI分析コメント |
+| `/my/opportunities` | 投資機会 | 土地購入・売却・開発機会一覧 |
 
 #### 業者 / Vendors
 
 | URL | ページ名 | 説明 |
 |-----|---------|------|
-| `/vendors` | 業者一覧 | 承認済み業者の検索・閲覧 |
-| `/vendors/:id` | 業者詳細 | 業者の詳細情報・連絡先 |
+| `/my/vendors` | 業者管理 | 承認済み業者の検索・閲覧 |
 
 #### 設定 / Settings
 
 | URL | ページ名 | 説明 |
 |-----|---------|------|
-| `/settings` | アカウント設定 | プロフィール・通知設定 |
-| `/settings/profile` | プロフィール編集 | 名前・電話番号・住所・自己紹介 |
-| `/settings/notifications` | 通知設定 | 通知のオン/オフ設定 |
-| `/settings/preferences` | 地域設定 | 関心地域の設定 |
+| `/my/settings` | アカウント設定 | プロフィール・通知設定 |
 
 ---
 
@@ -428,67 +428,101 @@ export function useChatSocket(topicId: string) {
 ## ルーティング / Routing
 
 ```typescript
-// src/App.tsx (概念的な構成)
+// src/App.tsx (実際の構成)
 <BrowserRouter>
-  <Routes>
-    {/* 公開ルート */}
-    <Route path="/" element={<LandingPage />} />
-    <Route path="/login" element={<LoginPage />} />
-    <Route path="/register" element={<RegisterPage />} />
-    <Route path="/lands" element={<PublicLandsPage />} />
-    <Route path="/lands/:id" element={<PublicLandDetailPage />} />
-    <Route path="/properties" element={<PublicPropertiesPage />} />
-    <Route path="/properties/:id" element={<PublicPropertyDetailPage />} />
+  <AuthProvider>
+    <Layout>
+      <Routes>
+        {/* 公開ルート */}
+        <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/lands" element={<PublicLandListPage />} />
+        <Route path="/lands/:id" element={<PublicLandDetailPage />} />
+        <Route path="/lands/:id/inquiry" element={<LandInquiryPage />} />
+        <Route path="/properties" element={<PublicPropertyListPage />} />
+        <Route path="/properties/:id" element={<PublicPropertyDetailPage />} />
+        <Route path="/properties/:id/inquiry" element={<PropertyInquiryPage />} />
 
-    {/* 認証必須ルート */}
-    <Route element={<PrivateRoute />}>
-      <Route element={<AppLayout />}>
-        <Route path="/dashboard" element={<DashboardPage />} />
+        {/* 認証必須ルート（PrivateRoute でラップ） */}
+        <Route path="/my/dashboard" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
 
         {/* 土地管理 */}
-        <Route path="/my/lands" element={<MyLandsPage />} />
-        <Route path="/my/lands/new" element={<LandNewPage />} />
-        <Route path="/my/lands/:id" element={<LandDetailPage />} />
-        <Route path="/my/lands/:id/edit" element={<LandEditPage />} />
-        <Route path="/my/lands/:id/chats" element={<LandChatsPage />} />
-        <Route path="/my/lands/:id/chats/:chatId" element={<ChatDetailPage />} />
-        <Route path="/my/lands/:id/tasks" element={<LandTasksPage />} />
-        <Route path="/my/lands/:id/contracts" element={<LandContractsPage />} />
+        <Route path="/my/lands" element={<PrivateRoute><LandListPage /></PrivateRoute>} />
+        <Route path="/my/lands/new" element={<PrivateRoute><LandNewPage /></PrivateRoute>} />
+        <Route path="/my/lands/:id" element={<PrivateRoute><LandManagePage /></PrivateRoute>} />
+        <Route path="/my/lands/:id/sale-request" element={<PrivateRoute><LandSaleRequestPage /></PrivateRoute>} />
 
         {/* 物件管理 */}
-        <Route path="/my/properties" element={<MyPropertiesPage />} />
-        <Route path="/my/properties/new" element={<PropertyNewPage />} />
-        <Route path="/my/properties/:id" element={<PropertyDetailPage />} />
-        <Route path="/my/properties/:id/edit" element={<PropertyEditPage />} />
-        <Route path="/my/properties/:id/rooms" element={<RoomsPage />} />
-        <Route path="/my/properties/:id/rooms/:roomId" element={<RoomDetailPage />} />
-        <Route path="/my/properties/:id/equipment" element={<EquipmentPage />} />
-        <Route path="/my/properties/:id/equipment/floor/:floor" element={<FloorEquipmentPage />} />
-        <Route path="/my/properties/:id/contracts" element={<PropertyContractsPage />} />
-        <Route path="/my/properties/:id/contracts/:cId" element={<ContractDetailPage />} />
-        <Route path="/my/properties/:id/chats" element={<PropertyChatsPage />} />
-        <Route path="/my/properties/:id/chats/:chatId" element={<ChatDetailPage />} />
-        <Route path="/my/properties/:id/tasks" element={<PropertyTasksPage />} />
-        <Route path="/my/properties/:id/employees" element={<EmployeesPage />} />
+        <Route path="/my/properties" element={<PrivateRoute><PropertyListPage /></PrivateRoute>} />
+        <Route path="/my/properties/new" element={<PrivateRoute><PropertyNewPage /></PrivateRoute>} />
+        <Route path="/my/properties/:id" element={<PrivateRoute><PropertyManagePage /></PrivateRoute>} />
+        <Route path="/my/properties/:id/sale-request" element={<PrivateRoute><PropertySaleRequestPage /></PrivateRoute>} />
+
+        {/* 部屋管理 */}
+        <Route path="/properties/:propertyId/rooms" element={<PrivateRoute><RoomListPage /></PrivateRoute>} />
+        <Route path="/properties/:propertyId/rooms/new" element={<PrivateRoute><RoomFormPage /></PrivateRoute>} />
+        <Route path="/rooms/:id" element={<PrivateRoute><RoomDetailPage /></PrivateRoute>} />
+        <Route path="/rooms/:id/edit" element={<PrivateRoute><RoomFormPage /></PrivateRoute>} />
+        <Route path="/rooms/:roomId/tenants/new" element={<PrivateRoute><TenantFormPage /></PrivateRoute>} />
+        <Route path="/tenants/:id/edit" element={<PrivateRoute><TenantFormPage /></PrivateRoute>} />
+        <Route path="/tenants/:tenantId/family/new" element={<PrivateRoute><FamilyMemberFormPage /></PrivateRoute>} />
+
+        {/* スケジュール */}
+        <Route path="/my/schedule" element={<PrivateRoute><SchedulePage /></PrivateRoute>} />
+
+        {/* 設定 */}
+        <Route path="/my/settings" element={<PrivateRoute><SettingsPage /></PrivateRoute>} />
+
+        {/* 従業員管理 */}
+        <Route path="/my/employees" element={<PrivateRoute><EmployeeListPage /></PrivateRoute>} />
+        <Route path="/my/employees/new" element={<PrivateRoute><EmployeeFormPage /></PrivateRoute>} />
+        <Route path="/my/employees/:id" element={<PrivateRoute><EmployeeDetailPage /></PrivateRoute>} />
+        <Route path="/my/employees/:id/edit" element={<PrivateRoute><EmployeeFormPage /></PrivateRoute>} />
+
+        {/* チャット */}
+        <Route path="/my/lands/:id/chat" element={<PrivateRoute><ChatListPage /></PrivateRoute>} />
+        <Route path="/my/properties/:id/chat" element={<PrivateRoute><ChatListPage /></PrivateRoute>} />
+        <Route path="/my/employees/:id/chat" element={<PrivateRoute><ChatListPage /></PrivateRoute>} />
+        <Route path="/my/chat/:roomId" element={<PrivateRoute><ChatRoomPage /></PrivateRoute>} />
 
         {/* 入金管理 */}
-        <Route path="/my/payments" element={<PaymentsPage />} />
+        <Route path="/my/payments" element={<PrivateRoute><PaymentsPage /></PrivateRoute>} />
 
         {/* スマートデバイス */}
-        <Route path="/my/smart-devices" element={<SmartDevicesPage />} />
+        <Route path="/my/smart-devices" element={<PrivateRoute><SmartDevicesPage /></PrivateRoute>} />
 
-        {/* その他 */}
-        <Route path="/tasks" element={<AllTasksPage />} />
-        <Route path="/visualization" element={<VisualizationPage />} />
-        <Route path="/valuation" element={<ValuationPage />} />
-        <Route path="/sns" element={<SnsPage />} />
-        <Route path="/sns/:id" element={<SnsDetailPage />} />
-        <Route path="/opportunities" element={<OpportunitiesPage />} />
-        <Route path="/vendors" element={<VendorsPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-      </Route>
-    </Route>
-  </Routes>
+        {/* 契約管理 */}
+        <Route path="/my/contracts" element={<PrivateRoute><ContractsPage /></PrivateRoute>} />
+
+        {/* 設備管理 */}
+        <Route path="/my/equipment" element={<PrivateRoute><EquipmentPage /></PrivateRoute>} />
+
+        {/* 投資機会 */}
+        <Route path="/my/opportunities" element={<PrivateRoute><OpportunitiesPage /></PrivateRoute>} />
+
+        {/* SNS（宣言順序に注意: users/:userId を :id より先に定義） */}
+        <Route path="/my/sns" element={<PrivateRoute><SnsPage /></PrivateRoute>} />
+        <Route path="/my/sns/users/:userId" element={<PrivateRoute><SnsUserProfilePage /></PrivateRoute>} />
+        <Route path="/my/sns/:id" element={<PrivateRoute><SnsPostDetailPage /></PrivateRoute>} />
+
+        {/* タスク管理 */}
+        <Route path="/my/tasks" element={<PrivateRoute><TasksPage /></PrivateRoute>} />
+
+        {/* 資産評価 */}
+        <Route path="/my/valuation" element={<PrivateRoute><ValuationPage /></PrivateRoute>} />
+
+        {/* 業者管理 */}
+        <Route path="/my/vendors" element={<PrivateRoute><VendorsPage /></PrivateRoute>} />
+
+        {/* 資産可視化 */}
+        <Route path="/my/visualization" element={<PrivateRoute><VisualizationPage /></PrivateRoute>} />
+
+        {/* フォールバック */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Layout>
+  </AuthProvider>
 </BrowserRouter>
 ```
 

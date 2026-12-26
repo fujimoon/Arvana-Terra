@@ -190,9 +190,9 @@ External Integrations:
 
 ### 共通バックエンド / Shared Backend
 
-すべてのクライアントアプリ（web, iOS, Android, admin）は同一のバックエンドAPIに接続します。認証はJWT（アクセストークン15分 + リフレッシュトークン30日）で統一されています。
+すべてのクライアントアプリ（web, iOS, Android, admin）は同一のバックエンドAPIに接続します。認証はJWT（アクセストークン24時間 + リフレッシュトークン30日）で統一されています。
 
-All client apps (web, iOS, Android, admin) connect to the same backend API. Authentication is unified via JWT (access token: 15 minutes, refresh token: 30 days).
+All client apps (web, iOS, Android, admin) connect to the same backend API. Authentication is unified via JWT (access token: 24 hours, refresh token: 30 days).
 
 ```
 Client App  →  POST /api/v1/auth/login
@@ -500,7 +500,7 @@ REDIS_URL="redis://localhost:6379"
 
 # JWT
 JWT_SECRET="your-super-secret-key-min-32-chars"
-JWT_EXPIRES_IN="15m"
+JWT_EXPIRES_IN="24h"
 
 # Server
 PORT=3000
